@@ -17,8 +17,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Create Android WebView Project
         run: |
+          set -e
           mkdir -p android-app/app/src/main/java/com/assameur/neonspace
           mkdir -p android-app/app/src/main/res/layout
           mkdir -p android-app/app/src/main/res/values
@@ -34,11 +38,19 @@ jobs:
 
           cat << 'EOF' > android-app/build.gradle
           buildscript {
-            repositories { google(); mavenCentral() }
-            dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
+            repositories {
+              google()
+              mavenCentral()
+            }
+            dependencies {
+              classpath 'com.android.tools.build:gradle:8.2.2'
+            }
           }
           allprojects {
-            repositories { google(); mavenCentral() }
+            repositories {
+              google()
+              mavenCentral()
+            }
           }
           EOF
 
@@ -51,10 +63,14 @@ jobs:
           EOF
 
           cat << 'EOF' > android-app/app/build.gradle
-          plugins { id 'com.android.application' }
+          plugins {
+            id 'com.android.application'
+          }
+
           android {
             namespace "com.assameur.neonspace"
             compileSdk 34
+
             defaultConfig {
               applicationId "com.assameur.neonspace"
               minSdk 23
@@ -62,8 +78,11 @@ jobs:
               versionCode 1
               versionName "1.0"
             }
+
             buildTypes {
-              release { minifyEnabled false }
+              release {
+                minifyEnabled false
+              }
             }
           }
           EOF
@@ -118,25 +137,3 @@ jobs:
                   <action android:name="android.intent.action.MAIN" />
                   <category android:name="android.intent.category.LAUNCHER" />
                 </intent-filter>
-              </activity>
-            </application>
-          </manifest>
-          EOF
-
-      - name: Build Debug APK
-        uses: gradle/actions/setup-gradle@v4
-      - run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          cd android-app
-          gradle assembleDebug --no-daemon
-
-      - name: Verify APK exists
-        run: |
-          ls -lh android-app/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: neon-space-dodge-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error

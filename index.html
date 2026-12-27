@@ -3,80 +3,263 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>مناورة النيون الفضائية - المطور: أسامر عبدالله</title>
+  <title>مناورة النيون الفضائية — المطور: أسامر عبدالله</title>
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #060712;
-      color: #f4f7ff;
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #060712; color: #f4f7ff; font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden; touch-action: none;
     }
-
-    #gameCanvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      touch-action: none;
-    }
-
+    canvas { display: block; width: 100%; height: 100%; }
     .hud {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
-      z-index: 10;
-      gap: 10px;
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 5; gap: 8px;
     }
-
     .pill {
-      background: rgba(12, 16, 36, 0.72);
-      border: 1px solid rgba(0, 245, 255, 0.35);
-      box-shadow: 0 0 18px rgba(0, 245, 255, 0.16);
-      backdrop-filter: blur(8px);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
+      background: rgba(15, 19, 42, 0.82); border: 1px solid rgba(0, 245, 255, 0.45);
+      border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.18);
     }
-
-    .pill span {
-      color: #00f5ff;
-    }
-
     .overlay {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      background: radial-gradient(circle at center, rgba(12, 15, 34, 0.78), rgba(4, 5, 14, 0.94));
-      z-index: 20;
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      padding: 24px; background: radial-gradient(circle at center, rgba(16,20,48,0.86), rgba(6,7,18,0.96));
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      margin: 0 0 8px; font-size: 30px; color: #00f5ff;
+      text-shadow: 0 0 18px rgba(0, 245, 255, 0.7);
+    }
+    .dev {
+      margin: 0 0 18px; font-size: 14px; color: #c792ea; font-weight: 600;
+    }
+    .desc {
+      max-width: 360px; margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #cbd5f5;
+    }
+    button {
+      border: 0; border-radius: 14px; padding: 14px 32px; font-size: 18px; font-weight: 800;
+      color: #060712; background: linear-gradient(135deg, #00f5ff, #b388ff);
+      box-shadow: 0 0 24px rgba(0, 245, 255, 0.45); cursor: pointer;
+    }
+    button:active { transform: scale(0.97); }
+    .controls {
+      position: fixed; bottom: 18px; left: 18px; right: 18px;
+      display: flex; justify-content: space-between; z-index: 6; pointer-events: none;
+    }
+    .ctrl-btn {
+      pointer-events: auto; width: 72px; height: 72px; border-radius: 20px;
+      background: rgba(20, 26, 58, 0.72); border: 1.5px solid rgba(0, 245, 255, 0.55);
+      color: #00f5ff; font-size: 28px; display: grid; place-items: center; padding: 0;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">النقاط: <span id="score">0</span></div>
+    <div class="pill">الأفضل: <span id="best">0</span></div>
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="leftBtn" aria-label="يسار">◀</button>
+    <button class="ctrl-btn" id="rightBtn" aria-label="يمين">▶</button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <h1 id="title">مناورة النيون الفضائية</h1>
+    <div class="dev">المطور: أسامر عبدالله</div>
+    <p class="desc" id="subtitle">اسحب بإصبعك أو استعمل الأسهم لتفادي النيازك وجمع طاقة النيون.</p>
+    <button id="startBtn">ابدأ اللعب</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const subtitleEl = document.getElementById('subtitle');
+    const startBtn = document.getElementById('startBtn');
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+
+    let w = 0, h = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (player) player.y = h - 125;
     }
 
-    .overlay.hidden {
-      display: none;
+    let best = Number(localStorage.getItem('neon_dodge_best') || 0);
+    bestEl.textContent = best;
+
+    let running = false, score = 0, speed = 3.2, spawnTimer = 0, orbTimer = 0;
+    let moveLeft = false, moveRight = false, pointerX = null;
+
+    const player = { x: 200, y: 500, r: 18, vx: 0 };
+    const hazards = [];
+    const orbs = [];
+    const stars = Array.from({ length: 65 }, () => ({
+      x: Math.random(), y: Math.random(), s: 0.8 + Math.random() * 2, v: 0.3 + Math.random() * 1.1
+    }));
+
+    resize();
+    player.x = w / 2;
+    window.addEventListener('resize', resize);
+
+    function startGame() {
+      hazards.length = 0;
+      orbs.length = 0;
+      score = 0;
+      speed = 3.4;
+      spawnTimer = 0;
+      orbTimer = 0;
+      player.x = w / 2;
+      player.y = h - 125;
+      scoreEl.textContent = '0';
+      overlay.classList.add('hidden');
+      running = true;
     }
 
-    .card {
-      width: 100%;
-      max-width: 420px;
-      background: rgba(13, 17, 38, 0.9);
-      border: 1px
+    function gameOver() {
+      running = false;
+      if (score > best) {
+        best = score;
+        localStorage.setItem('neon_dodge_best', String(best));
+        bestEl.textContent = best;
+      }
+      titleEl.textContent = 'انتهت المناورة';
+      subtitleEl.textContent = `نتيجتك: ${score} نقطة — المطور: أسامر عبدالله`;
+      startBtn.textContent = 'إعادة اللعب';
+      overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    function bindHold(btn, setFn) {
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setFn(true); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        btn.addEventListener(ev, () => setFn(false))
+      );
+    }
+    bindHold(leftBtn, v => moveLeft = v);
+    bindHold(rightBtn, v => moveRight = v);
+
+    canvas.addEventListener('pointerdown', (e) => { pointerX = e.clientX; });
+    canvas.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') pointerX = e.clientX; });
+    window.addEventListener('pointerup', () => { pointerX = null; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft = true;
+      if (e.key === 'ArrowRight' || e.key === 'd') moveRight = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a') moveLeft = false;
+      if (e.key === 'ArrowRight' || e.key === 'd') moveRight = false;
+    });
+
+    function loop() {
+      ctx.fillStyle = '#060712';
+      ctx.fillRect(0, 0, w, h);
+
+      // نجوم الخلفية
+      for (const st of stars) {
+        st.y += (st.v + (running ? speed * 0.25 : 0)) / h;
+        if (st.y > 1) { st.y = 0; st.x = Math.random(); }
+        ctx.fillStyle = 'rgba(190, 235, 255, 0.7)';
+        ctx.fillRect(st.x * w, st.y * h, st.s, st.s);
+      }
+
+      if (running) {
+        speed = Math.min(9.5, speed + 0.0022);
+        if (pointerX !== null) {
+          player.x += (pointerX - player.x) * 0.22;
+        } else {
+          const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+          player.x += dir * 7.2;
+        }
+        player.x = Math.max(player.r + 10, Math.min(w - player.r - 10, player.x));
+
+        spawnTimer++;
+        if (spawnTimer >= Math.max(16, Math.floor(38 - speed * 2.1))) {
+          spawnTimer = 0;
+          const r = 14 + Math.random() * 18;
+          hazards.push({ x: r + Math.random() * (w - r * 2), y: -r, r, v: speed + Math.random() * 2.2 });
+        }
+
+        orbTimer++;
+        if (orbTimer >= 75) {
+          orbTimer = 0;
+          orbs.push({ x: 24 + Math.random() * (w - 48), y: -16, r: 10, v: speed * 0.85 });
+        }
+
+        for (let i = hazards.length - 1; i >= 0; i--) {
+          const hz = hazards[i];
+          hz.y += hz.v;
+          ctx.beginPath();
+          ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 59, 130, 0.22)';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ff3b82';
+          ctx.stroke();
+
+          const dist = Math.hypot(hz.x - player.x, hz.y - player.y);
+          if (dist < hz.r + player.r - 4) { gameOver(); break; }
+          if (hz.y > h + hz.r + 20) {
+            hazards.splice(i, 1);
+            score += 1;
+            scoreEl.textContent = String(score);
+          }
+        }
+
+        for (let i = orbs.length - 1; i >= 0; i--) {
+          const ob = orbs[i];
+          ob.y += ob.v;
+          ctx.beginPath();
+          ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#00ffa3';
+          ctx.fill();
+
+          const dist = Math.hypot(ob.x - player.x, ob.y - player.y);
+          if (dist < ob.r + player.r + 4) {
+            orbs.splice(i, 1);
+            score += 5;
+            scoreEl.textContent = String(score);
+          } else if (ob.y > h + 30) {
+            orbs.splice(i, 1);
+          }
+        }
+      }
+
+      // سفينة اللاعب
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.beginPath();
+      ctx.moveTo(0, -player.r - 6);
+      ctx.lineTo(player.r, player.r);
+      ctx.lineTo(0, player.r - 6);
+      ctx.lineTo(-player.r, player.r);
+      ctx.closePath();
+      ctx.fillStyle = '#00f5ff';
+      ctx.shadowColor = '#00f5ff';
+      ctx.shadowBlur = 16;
+      ctx.fill();
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>

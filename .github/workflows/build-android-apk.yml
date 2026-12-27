@@ -28,6 +28,9 @@ jobs:
 
           cp index.html android-app/app/src/main/assets/index.html
 
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_ROOT" > android-app/local.properties
+
           cat << 'EOF' > android-app/settings.gradle
           rootProject.name = "NeonSpaceDodge"
           include ':app'
@@ -159,10 +162,12 @@ jobs:
           cd android-app
           gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK exists
+      - name: Verify Real APK
         run: |
-          ls -lh android-app/app/build/outputs/apk/debug/app-debug.apk
-          test -s android-app/app/build/outputs/apk/debug/app-debug.apk
+          set -e
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          ls -lh "$APK"
+          unzip -l "$APK" | grep -E "AndroidManifest\.xml|classes\.dex|assets/index\.html"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
